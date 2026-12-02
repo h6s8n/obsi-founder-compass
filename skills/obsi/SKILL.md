@@ -24,7 +24,7 @@ Show `summary_2lines` + `project_tasks_card`, then call `ask_question` with `rec
 
 ## Native MCP Fast-Path
 Use bundled `obsi` MCP tools directly (fallback: `resolve_obsi_hub.py`) — zero ad-hoc scripts/hardcoding:
-- **`list_tasks` / `get_vault_overview`**: Instant cross-project/filtered tasks ranked by `Tasks.base`.
+- **`list_tasks` / `get_vault_overview`**: Instant cross-project/filtered tasks ranked by `Tasks.base` (`exclude_backlog: true` focuses on `Doing + Sprint`; `include_locked: true` shows `blocked by` dependencies).
 - **`list_bases` / `query_base`**: Dynamically parse and query any Vault `*.base` view.
 - **`update_task`**: Confirm in 1 line first, then update fields and auto-unlock `depends_on` tasks on `Done`.
 

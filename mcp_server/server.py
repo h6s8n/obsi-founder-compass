@@ -20,7 +20,7 @@ if _THIS_DIR not in sys.path:
 import vault_engine as ve  # noqa: E402
 
 SERVER_NAME = "obsi-founder-compass"
-SERVER_VERSION = "0.2.0"
+SERVER_VERSION = "0.2.1"
 SUPPORTED_PROTOCOLS = ("2025-03-26", "2024-11-05")
 DEFAULT_PROTOCOL = "2025-03-26"
 
@@ -30,7 +30,7 @@ TOOLS_SPEC = [
         "title": "List Obsidian Vault Tasks",
         "description": (
             "Read live active tasks across all projects (or filtered by project, alias, pillar, "
-            "status, today, cadence, or keyword) directly from the user's Obsidian Vault configured "
+            "status, exclude_backlog, today, cadence, or keyword) directly from the user's Obsidian Vault configured "
             "in ~/.gemini/config/brain-os.json, ranked dynamically using Tasks.base order."
         ),
         "inputSchema": {
@@ -38,7 +38,8 @@ TOOLS_SPEC = [
             "properties": {
                 "project": {"type": "string", "description": "Optional project name or alias filter"},
                 "pillar": {"type": "string", "description": "Optional life/work pillar filter"},
-                "status": {"type": "string", "description": "Optional status filter (e.g. Doing, Sprint, Backlog, Locked, Done)"},
+                "status": {"type": "string", "description": "Optional status filter — single status or comma-separated list (e.g. 'Doing,Sprint', 'Backlog', 'Locked', 'Done')"},
+                "exclude_backlog": {"type": "boolean", "default": False, "description": "Exclude Backlog tasks so only active focus tasks (e.g. Doing + Sprint) are returned"},
                 "today": {"type": "boolean", "description": "If true/false, filter by `today` flag"},
                 "cadence": {"type": "string", "description": "Optional cadence filter (finite | recurring)"},
                 "search": {"type": "string", "description": "Optional keyword search across title, action, project, pillar"},
@@ -163,10 +164,13 @@ def _format_tasks_markdown(res: dict[str, Any]) -> str:
     for idx, item in enumerate(res["items"], 1):
         star = "⭐ " if item["today"] else ""
         proj = item["project"] or "General"
+        st = str(item.get("status") or "").strip()
+        dep = str(item.get("depends_on") or "").strip()
+        dep_tag = f" · ⏳ blocked by: `{dep}`" if dep and st.lower() == "locked" else ""
         act = f" — {item['action']}" if item["action"] else ""
         lines.append(
             f"{idx}. {star}**[{proj}]** [{item['file_name']}]({item['file_uri']}) "
-            f"(`{item['status']}` · {item['priority'] or '-'}){act}"
+            f"(`{st}` · {item['priority'] or '-'}{dep_tag}){act}"
         )
     return "\n".join(lines)
 
@@ -183,8 +187,10 @@ def _format_base_markdown(res: dict[str, Any]) -> str:
         star = "⭐ " if item["today"] else ""
         proj = item["project"] or item["pillar"] or "-"
         st = item["status"] or "-"
+        dep = str(item.get("depends_on") or "").strip()
+        dep_tag = f" · ⏳ blocked by: `{dep}`" if dep and st.lower() == "locked" else ""
         act = f" — {item['action']}" if item["action"] else ""
-        lines.append(f"{idx}. {star}[{item['file_name']}]({item['file_uri']}) (`{proj}` · `{st}`){act}")
+        lines.append(f"{idx}. {star}[{item['file_name']}]({item['file_uri']}) (`{proj}` · `{st}`{dep_tag}){act}")
     return "\n".join(lines)
 
 
@@ -250,6 +256,7 @@ def _call_tool(
             project=str(args.get("project") or ""),
             pillar=str(args.get("pillar") or ""),
             status=str(args.get("status") or ""),
+            exclude_backlog=bool(args.get("exclude_backlog", False)),
             today=args.get("today") if isinstance(args.get("today"), bool) else None,
             cadence=str(args.get("cadence") or ""),
             search=str(args.get("search") or ""),

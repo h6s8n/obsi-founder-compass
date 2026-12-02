@@ -455,6 +455,20 @@ def _priority_rank(val: Any) -> int:
     return PRIORITY_RANK.get(str(val or "").strip().lower(), 3)
 
 
+def _extract_depends_list(raw: Any) -> list[str]:
+    if not raw:
+        return []
+    items = raw if isinstance(raw, list) else [raw]
+    out: list[str] = []
+    for item in items:
+        stem = roh._extract_link_stem(item).strip()
+        if stem.lower().endswith(".md"):
+            stem = stem[:-3]
+        if stem and stem not in out:
+            out.append(stem)
+    return out
+
+
 def _format_note_row(note: dict[str, Any], columns: list[str] | None = None) -> dict[str, Any]:
     fm = note["fm"]
     status = str(fm.get("status") or "").strip()
@@ -462,7 +476,7 @@ def _format_note_row(note: dict[str, Any], columns: list[str] | None = None) -> 
     pillar = str(fm.get("pillar") or "").strip()
     project = _note_project_stem(note)
     action = " ".join(str(fm.get("action") or "").split())
-    depends_on = roh._extract_link_stem(fm.get("depends_on"))
+    depends_on = ", ".join(_extract_depends_list(fm.get("depends_on")))
     row: dict[str, Any] = {
         "file_name": note["file_name"],
         "title": note["title"],
@@ -725,6 +739,7 @@ def list_tasks(
     project: str = "",
     pillar: str = "",
     status: str = "",
+    exclude_backlog: bool = False,
     today: bool | None = None,
     cadence: str = "",
     search: str = "",
@@ -740,7 +755,7 @@ def list_tasks(
 
     proj_targets = _resolve_project_targets(vault_abs, project) if project.strip() else set()
     pillar_low = pillar.strip().lower()
-    status_low = status.strip().lower()
+    status_set = {s.strip().lower() for s in status.split(",") if s.strip()}
     cadence_low = cadence.strip().lower()
     search_low = search.strip().lower()
 
@@ -792,11 +807,13 @@ def list_tasks(
             counts["by_project"][p_name] = counts["by_project"].get(p_name, 0) + 1
             counts["by_pillar"][pil_name] = counts["by_pillar"].get(pil_name, 0) + 1
 
-        if note_status_low == "done" and not include_done and status_low != "done":
+        if note_status_low == "done" and not include_done and "done" not in status_set:
             continue
-        if note_status_low == "locked" and not include_locked and status_low != "locked":
+        if note_status_low == "locked" and not include_locked and "locked" not in status_set:
             continue
-        if status_low and note_status_low != status_low:
+        if exclude_backlog and note_status_low == "backlog" and "backlog" not in status_set:
+            continue
+        if status_set and note_status_low not in status_set:
             continue
         if today is not None and is_today != bool(today):
             continue

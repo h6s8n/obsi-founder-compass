@@ -662,6 +662,19 @@ class TestObsiMcpServerAndBaseEngine(unittest.TestCase):
                     'action: "Post launch thread"\n'
                     "---\n# Launch\n"
                 )
+            with open(os.path.join(tasks_dir, "AcmeApp - Someday Idea.md"), "w", encoding="utf-8") as f:
+                f.write(
+                    "---\n"
+                    "type: task\n"
+                    "pillar: Projects\n"
+                    "cadence: finite\n"
+                    'project: "[[AcmeApp]]"\n'
+                    "status: Backlog\n"
+                    "today: false\n"
+                    "priority: Low\n"
+                    'action: "Explore long-term integration"\n'
+                    "---\n"
+                )
             # Brand-new custom pillar & status to prove zero hardcoding
             with open(os.path.join(research_dir, "Lab - Paper Review.md"), "w", encoding="utf-8") as f:
                 f.write(
@@ -732,8 +745,24 @@ class TestObsiMcpServerAndBaseEngine(unittest.TestCase):
             lt_umbrella = ve.list_tasks(vault_dir, project="AcmeApp")
             self.assertEqual(
                 {i["file_name"] for i in lt_umbrella["items"]},
+                {"AcmeApp - Ship Pricing", "AcmeWeb - Fix SEO", "AcmeApp - Someday Idea"},
+            )
+            lt_no_backlog = ve.list_tasks(vault_dir, project="AcmeApp", exclude_backlog=True)
+            self.assertEqual(
+                {i["file_name"] for i in lt_no_backlog["items"]},
                 {"AcmeApp - Ship Pricing", "AcmeWeb - Fix SEO"},
             )
+            self.assertEqual(lt_no_backlog["counts"]["backlog"], 1)
+
+            lt_multi_status = ve.list_tasks(vault_dir, project="AcmeApp", status="Doing,Sprint")
+            self.assertEqual(
+                {i["file_name"] for i in lt_multi_status["items"]},
+                {"AcmeApp - Ship Pricing", "AcmeWeb - Fix SEO"},
+            )
+
+            lt_with_locked = ve.list_tasks(vault_dir, project="AcmeApp", exclude_backlog=True, include_locked=True)
+            locked_md = mcp_srv._format_tasks_markdown(lt_with_locked)
+            self.assertIn("⏳ blocked by: `AcmeApp - Ship Pricing`", locked_md)
 
             # 3. Path traversal rejection & safe mutation + cascading unlock
             with self.assertRaises(ValueError):
@@ -744,6 +773,10 @@ class TestObsiMcpServerAndBaseEngine(unittest.TestCase):
             self.assertFalse(upd["task"]["today"])
             self.assertEqual(upd["completed"], datetime.date.today().isoformat())
             self.assertEqual([u["file_name"] for u in upd["unlocked_tasks"]], ["AcmeApp - Announce Launch"])
+
+            lt_unlocked = ve.list_tasks(vault_dir, project="AcmeApp", exclude_backlog=True, include_locked=True)
+            unlocked_md = mcp_srv._format_tasks_markdown(lt_unlocked)
+            self.assertNotIn("blocked by:", unlocked_md)
 
             with open(os.path.join(tasks_dir, "AcmeApp - Ship Pricing.md"), "r", encoding="utf-8") as f:
                 saved_txt = f.read()
