@@ -1,5 +1,5 @@
 {
-  "updated_at_utc": "2026-12-13T04:30:20Z",
+  "updated_at_utc": "2026-12-13T21:42:11Z",
   "tron_address": "TZ6CDh5UXKKgq8CQbHW6VDxY3fnzQAABbo",
   "evm_address": "0x0a4C4D067526AcFDb394469D1227754211b90c49",
   "total_usd": 0,
@@ -11,8 +11,8 @@
   "tx_count": 0,
   "live_balance_floor_usd": 0.0,
   "last_blocks": {
-    "base": 69729220,
-    "arbitrum": 532852522
+    "base": 70038778,
+    "arbitrum": 533055490
   },
   "seen_txs": {}
 }
